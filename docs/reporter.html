@@ -126,6 +126,59 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 .ex-chip b{font-family:'JetBrains Mono',monospace;font-weight:700}
 .foot{text-align:center;font-size:.72rem;color:var(--text-secondary);margin-top:1.4rem;
   font-family:'JetBrains Mono',monospace;line-height:1.7}
+/* ---- phones: one open season per award, the others behind a button ---- */
+.sz{display:none}
+@media(max-width:740px){
+  .container{padding:.8rem .75rem 2.5rem}
+  .back{font-size:14px;min-height:24px;margin-bottom:.4rem}
+  .phead{padding-bottom:.6rem;margin-bottom:.8rem;gap:.5rem}
+  .phead h1{font-size:1.45rem}
+  .statline{gap:.4rem 1.1rem}.statline .stat{text-align:left}.statline .num{font-size:1.1rem;line-height:1.3}
+  .statline .lbl,.outlier-stat .lbl,.flag-badge{font-size:14px;letter-spacing:0;text-transform:none}
+  .section{padding:.8rem .75rem;margin-bottom:.8rem}
+  .section h2,.section .hint,.foot,.cc{font-size:14px}
+  .section .hint{margin-bottom:.6rem;line-height:1.4}
+  .toggle{gap:8px;margin-bottom:.6rem}
+  .toggle button{font-family:inherit;font-size:14px;min-height:44px;padding:0 .7rem}
+  .showmore{font-size:14px;font-family:inherit;font-weight:600;min-height:44px;margin-top:.3rem;width:100%;border:1px solid var(--border);border-radius:8px}
+  .old{display:none}.old.on{display:block}
+  .sz{display:block;margin:.5rem 0 .6rem}
+  .sz-n{font-size:14px;color:var(--text-secondary);margin-bottom:.3rem}
+  .sz-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:8px 6px}
+  .sz-b button{font:600 14px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;min-height:44px;padding:0;border:1px solid var(--border);
+    border-radius:8px;background:var(--surface);color:var(--accent);cursor:pointer}
+  .sz-b button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* a board row: name over outlet, difference over per-ballot figures */
+  .row{grid-template-columns:minmax(0,2.4fr) minmax(2rem,1fr) auto;gap:.5rem;padding:4px 0;font-size:.9rem;min-height:32px}
+  .row .pl{text-align:left;white-space:normal;line-height:1.3}
+  .row .pl>a{display:inline-block;min-height:24px;line-height:24px}
+  .row .pl .ol{font-size:14px;margin:0}.row .pl .ol a{display:inline-block;line-height:24px}
+  .row .flag-img{height:11px;width:auto}
+  .row .val{font-size:14px;text-align:right;line-height:1.35;min-width:5.4rem}
+  .row .val .sub{font-size:14px;font-family:'DM Sans',sans-serif}
+  .award-block{margin-bottom:1.1rem}
+  .award-h{font-size:1.15rem;margin-bottom:.4rem;padding-bottom:.25rem}
+  .award-h .ct,.ballot-season .ct{font-size:14px;letter-spacing:0;text-transform:none}
+  .ballot{margin-bottom:.5rem}
+  .ballot-season{font-size:.95rem;margin-bottom:.2rem}
+  .tier-div{font-size:14px;letter-spacing:0;text-transform:none;padding:.1rem .6rem}
+  .pick{grid-template-columns:1.4rem minmax(0,1fr) auto;gap:.4rem;padding:4px .6rem;font-size:.9rem}
+  .pick .slot:empty{display:none}.pick .slot:empty+.pname{grid-column:1/3}
+  .pick .pname{min-height:24px;line-height:24px}
+  .pick .slot,.pick .pdiff,.pick .pavg{font-size:14px}
+  .pick .pdiff{grid-column:auto;text-align:right}
+  .pick .pavg{font-family:'DM Sans',sans-serif;margin-left:.25rem}
+  .award-extremes{margin-top:.4rem;padding-top:.5rem}
+  .ex-line{gap:.3rem .4rem}
+  .ex-lbl{font-size:14px;letter-spacing:0;text-transform:none;font-family:inherit}
+  .ex-chip{font-size:14px;padding:0 .5rem}
+  .minilist{gap:2px}
+  .mini{font-size:.9rem;padding:4px .5rem}
+  .mini .nm a{display:inline-block;line-height:24px}
+  .mini .sim,.outlets,.outlets .yr{font-size:14px}
+  .outlets{line-height:1.5}
+}
 </style>
 </head>
 <body>
@@ -139,6 +192,49 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 </div>
 
 <script>
+// ---- KEEP: the same block in all six pages (test/phone.mjs checks it) ----
+// Remembers what is open and where the reader was, in this history entry only,
+// so the browser's Back button returns to the same place. Nothing is stored
+// on the device.
+const kept=Object.assign({open:[],n:50,y:0},history.state&&history.state.av);
+const isBack=!!(history.state&&history.state.av);
+history.scrollRestoration='manual';
+function keep(){kept.y=Math.round(scrollY);if(typeof keepView==='function')keepView();
+  history.replaceState(Object.assign({},history.state,{av:kept}),'');}
+addEventListener('pagehide',keep);
+let placed=false;
+function goBackTo(){
+  if(placed)return; placed=true; if(!isBack)return;
+  const y=kept.y, go=()=>scrollTo(0,y), pics=[...document.images].filter(i=>!i.complete);
+  go();
+  // fonts and flags can still move the lines a little: once more when they are in
+  const off=new AbortController(), again=()=>{if(!off.signal.aborted)requestAnimationFrame(go);};
+  ['wheel','touchstart','keydown','mousedown'].forEach(t=>addEventListener(t,()=>off.abort(),{once:true,passive:true}));
+  document.fonts.ready.then(again);
+  pics.forEach(i=>i.addEventListener('load',again,{once:true}));
+  setTimeout(()=>off.abort(),1500);
+}
+// Buttons with data-key open or close one part; data-of names its element.
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-key]'); if(!b)return;
+  const el=document.getElementById(b.dataset.of), on=!el.classList.contains('on');
+  el.classList.toggle('on',on); b.setAttribute('aria-expanded',on);
+  kept.open=kept.open.filter(k=>k!==b.dataset.key); if(on)kept.open.push(b.dataset.key);
+});
+let partNo=0;
+// Phones: the newest season open, one button for each other season (the rest is
+// in the page, hidden by the style sheet below 740px only).
+function seasonSet(items,noun){
+  const rest=items.slice(1);
+  if(!rest.length)return items[0].html;
+  const ids=rest.map(()=>'part'+(++partNo));
+  return items[0].html+
+    `<div class="sz"><div class="sz-n">${rest.length} earlier ${noun}${rest.length>1?'s':''}</div><div class="sz-b">`+
+    rest.map((it,i)=>`<button type="button" data-key="${esc(it.key)}" data-of="${ids[i]}" aria-expanded="${kept.open.includes(it.key)}">${esc(it.label)}</button>`).join('')+
+    `</div></div>`+
+    rest.map((it,i)=>`<div class="old${kept.open.includes(it.key)?' on':''}" id="${ids[i]}">${it.html}</div>`).join('');
+}
+// ---- end KEEP ----
 const AWARD_LABEL = {"MVP": "MVP", "DPOY": "DPOY", "MIP": "MIP", "SMOY": "6th Man", "COY": "Coach", "ROY": "ROY", "CPOY": "Clutch", "ALL_NBA": "All-NBA", "ALL_DEF": "All-Def", "ALL_ROOKIE": "All-Rookie"};
 const ISO={US:'us',Canada:'ca',Spain:'es',France:'fr',Italy:'it',Mexico:'mx',China:'cn',UK:'gb','United Kingdom':'gb',Australia:'au',Philippines:'ph',Brazil:'br',Germany:'de',Argentina:'ar',Serbia:'rs',Slovenia:'si',Greece:'gr',Cameroon:'cm',Lithuania:'lt',Croatia:'hr',Latvia:'lv',Turkey:'tr',Nigeria:'ng',Switzerland:'ch',Austria:'at',Finland:'fi',Japan:'jp',Portugal:'pt',Israel:'il',Russia:'ru',Ukraine:'ua',Sweden:'se',Belgium:'be',Netherlands:'nl',Ireland:'ie',Poland:'pl'};
 function flagImg(c,cls){const code=ISO[c];if(!code) return c&&c!=='n/a'?`<span class="cc">${esc(c)}</span>`:'';
@@ -170,7 +266,8 @@ function pickRowStyle(diff){
   return `background-color:hsl(${h},${sat}%,${light}%)`;
 }
 
-let DATA=null, curAward='ALL', expanded=false;
+let DATA=null, curAward=kept.award||'ALL', expanded=!!kept.all;
+function keepView(){kept.award=curAward;kept.all=expanded;}
 
 function load(){
   const params=new URLSearchParams(location.search);
@@ -178,7 +275,7 @@ function load(){
   if(!slug){ document.getElementById('app').innerHTML='<p style="color:var(--text-secondary)">No reporter specified. <a href="index.html">Back to directory.</a></p>'; return; }
   fetch(`./data/reporter/${slug}.json`).then(r=>{
     if(!r.ok) throw new Error('not found'); return r.json();
-  }).then(d=>{DATA=d;document.title=`${d.voter} — NBA award ballots & voting history | Media Vote Tracker · HoopsMatic`;render();}).catch(()=>{
+  }).then(d=>{DATA=d;document.title=`${d.voter} — NBA award ballots & voting history | Media Vote Tracker · HoopsMatic`;render();goBackTo();}).catch(()=>{
     document.getElementById('app').innerHTML='<p style="color:var(--text-secondary)">Reporter not found. <a href="index.html">Back to directory.</a></p>';
   });
 }
@@ -283,8 +380,8 @@ function renderBallots(){
     const list=byAward[award];
     const isTeam=(award==='ALL_NBA'||award==='ALL_DEF'||award==='ALL_ROOKIE');
     html+=`<div class="award-block"><div class="award-h">${esc(AWARD_FULL[award]||award)}<span class="ct">${list.length} ballot${list.length>1?'s':''}</span></div>`;
-    list.forEach(b=>{
-      html+=`<div class="ballot"><div class="ballot-season">${esc(b.season)}<span class="ct">${b.n_voters} voters</span></div><div class="ballot-picks">`;
+    html+=seasonSet(list.map(b=>{
+      let html=`<div class="ballot"><div class="ballot-season">${esc(b.season)}<span class="ct">${b.n_voters} voters</span></div><div class="ballot-picks">`;
       let lastTier=null;
       b.picks.forEach(p=>{
         // team divider when tier changes
@@ -301,7 +398,8 @@ function renderBallots(){
           `</div>`;
       });
       html+=`</div></div>`;
-    });
+      return {key:award+'|'+b.season,label:b.season,html};
+    }),'ballot');
     // per-award champions/snubs footer
     const ex=(DATA.award_extremes||{})[award];
     if(ex && (ex.champs.length||ex.snubs.length)){
