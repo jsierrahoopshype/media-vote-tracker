@@ -89,6 +89,55 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 .grid-chip.up b{color:var(--green)}.grid-chip.dn b{color:var(--red)}
 .grid-col .none{color:var(--text-secondary);font-size:.8rem}
 @media(max-width:560px){.row{grid-template-columns:9rem 1fr 4rem}}
+.more-b{display:none}
+/* ---- phones: one open season per award, the others behind a button ---- */
+.sz{display:none}
+@media(max-width:740px){
+  .container{padding:.8rem .75rem 2.5rem}
+  .back{font-size:14px;min-height:24px;margin-bottom:.4rem}
+  .phead{padding-bottom:.6rem;margin-bottom:.8rem;gap:.5rem}
+  .phead h1{font-size:1.45rem}
+  .statline{gap:.4rem 1.1rem}.statline .stat{text-align:left}.statline .num{font-size:1.1rem;line-height:1.3}
+  .statline .lbl,.outlier-stat .lbl,.flag-badge{font-size:14px;letter-spacing:0;text-transform:none}
+  .section{padding:.8rem .75rem;margin-bottom:.8rem}
+  .section h2,.section .hint,.foot,.cc{font-size:14px}
+  .section .hint{margin-bottom:.6rem;line-height:1.4}
+  .toggle{gap:8px;margin-bottom:.6rem}
+  .toggle button{font-family:inherit;font-size:14px;min-height:44px;padding:0 .7rem}
+  .showmore{font-size:14px;font-family:inherit;font-weight:600;min-height:44px;margin-top:.3rem;width:100%;border:1px solid var(--border);border-radius:8px}
+  .old{display:none}.old.on{display:block}
+  .sz{display:block;margin:.5rem 0 .6rem}
+  .sz-n{font-size:14px;color:var(--text-secondary);margin-bottom:.3rem}
+  .sz-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:8px 6px}
+  .sz-b button{font:600 14px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;min-height:44px;padding:0;border:1px solid var(--border);
+    border-radius:8px;background:var(--surface);color:var(--accent);cursor:pointer}
+  .sz-b button[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* a board row: name over outlet, difference over per-ballot figures */
+  .row{grid-template-columns:minmax(0,2.4fr) minmax(2rem,1fr) auto;gap:.5rem;padding:4px 0;font-size:.9rem;min-height:32px}
+  .row .pl{text-align:left;white-space:normal;line-height:1.3}
+  .row .pl>a{display:inline-block;min-height:24px;line-height:24px}
+  .row .pl .ol{font-size:14px;margin:0}.row .pl .ol a{display:inline-block;line-height:24px}
+  .row .flag-img{height:11px;width:auto}
+  .row .val{font-size:14px;text-align:right;line-height:1.35;min-width:5.4rem}
+  .row .val .sub{font-size:14px;font-family:'DM Sans',sans-serif}
+  .grid-award{margin-bottom:1.1rem}
+  .grid-award-h{font-size:1.15rem;margin-bottom:.4rem;padding-bottom:.25rem}
+  .grid-season{margin-bottom:.4rem}
+  .grid-season-h{font-size:.95rem;margin-bottom:.2rem}
+  .grid-season-h .ct{font-size:14px;letter-spacing:0;text-transform:none}
+  .grid-cols{gap:.4rem}
+  .gc-lbl{font-size:14px;letter-spacing:0;text-transform:none;margin-bottom:.15rem}
+  .grid-chip{font-size:.9rem;padding:4px .5rem;margin-bottom:0;border-radius:0}
+  .grid-chip a{line-height:24px}
+  .grid-chip .chip-ol,.grid-chip b{font-size:14px}
+  .grid-col .more{display:none}.grid-col.on .more{display:flex}
+  .more-b{display:block;width:100%;min-height:44px;font:600 14px/1 inherit;font-family:inherit;border:0;background:none;color:var(--accent);text-align:left;padding:0 .5rem;cursor:pointer}
+  .grid-col.on .more-b{display:none}
+  .arc-row{gap:.5rem;font-size:14px}.arc-row .yr,.arc-pct{font-size:14px}
+  .arc-row .yr{font-family:'DM Sans',sans-serif}
+  .arc-rows{gap:2px}.arc-track{height:1rem}
+}
 </style>
 </head>
 <body>
@@ -102,9 +151,53 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 </div>
 
 <script>
+// ---- KEEP: the same block in all six pages (test/phone.mjs checks it) ----
+// Remembers what is open and where the reader was, in this history entry only,
+// so the browser's Back button returns to the same place. Nothing is stored
+// on the device.
+const kept=Object.assign({open:[],n:50,y:0},history.state&&history.state.av);
+const isBack=!!(history.state&&history.state.av);
+history.scrollRestoration='manual';
+function keep(){kept.y=Math.round(scrollY);if(typeof keepView==='function')keepView();
+  history.replaceState(Object.assign({},history.state,{av:kept}),'');}
+addEventListener('pagehide',keep);
+let placed=false;
+function goBackTo(){
+  if(placed)return; placed=true; if(!isBack)return;
+  const y=kept.y, go=()=>scrollTo(0,y), pics=[...document.images].filter(i=>!i.complete);
+  go();
+  // fonts and flags can still move the lines a little: once more when they are in
+  const off=new AbortController(), again=()=>{if(!off.signal.aborted)requestAnimationFrame(go);};
+  ['wheel','touchstart','keydown','mousedown'].forEach(t=>addEventListener(t,()=>off.abort(),{once:true,passive:true}));
+  document.fonts.ready.then(again);
+  pics.forEach(i=>i.addEventListener('load',again,{once:true}));
+  setTimeout(()=>off.abort(),1500);
+}
+// Buttons with data-key open or close one part; data-of names its element.
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-key]'); if(!b)return;
+  const el=document.getElementById(b.dataset.of), on=!el.classList.contains('on');
+  el.classList.toggle('on',on); b.setAttribute('aria-expanded',on);
+  kept.open=kept.open.filter(k=>k!==b.dataset.key); if(on)kept.open.push(b.dataset.key);
+});
+let partNo=0;
+// Phones: the newest season open, one button for each other season (the rest is
+// in the page, hidden by the style sheet below 740px only).
+function seasonSet(items,noun){
+  const rest=items.slice(1);
+  if(!rest.length)return items[0].html;
+  const ids=rest.map(()=>'part'+(++partNo));
+  return items[0].html+
+    `<div class="sz"><div class="sz-n">${rest.length} earlier ${noun}${rest.length>1?'s':''}</div><div class="sz-b">`+
+    rest.map((it,i)=>`<button type="button" data-key="${esc(it.key)}" data-of="${ids[i]}" aria-expanded="${kept.open.includes(it.key)}">${esc(it.label)}</button>`).join('')+
+    `</div></div>`+
+    rest.map((it,i)=>`<div class="old${kept.open.includes(it.key)?' on':''}" id="${ids[i]}">${it.html}</div>`).join('');
+}
+// ---- end KEEP ----
 const AWARD_FULL = {"MVP": "MVP", "DPOY": "Defensive POY", "MIP": "Most Improved", "SMOY": "Sixth Man", "COY": "Coach", "ROY": "Rookie", "CPOY": "Clutch", "ALL_NBA": "All-NBA", "ALL_DEF": "All-Defensive", "ALL_ROOKIE": "All-Rookie"};
 const ARC_ORDER = ["MVP", "ALL_NBA", "DPOY", "ALL_DEF", "CPOY", "MIP", "SMOY", "ROY", "ALL_ROOKIE", "COY"];
-let DATA=null, curAward='ALL', expanded=false;
+let DATA=null, curAward=kept.award||'ALL', expanded=!!kept.all;
+function keepView(){kept.award=curAward;kept.all=expanded;}
 
 function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function outletSlug(o){return o.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase();}
@@ -120,7 +213,7 @@ function load(){
   const slug=new URLSearchParams(location.search).get('p');
   if(!slug){ document.getElementById('app').innerHTML='<p style="color:var(--text-secondary)">No player specified. <a href="index.html">Back to directory.</a></p>'; return; }
   fetch(`./data/player/${slug}.json`).then(r=>{if(!r.ok)throw 0;return r.json();})
-    .then(d=>{DATA=d;document.title=`${d.player} — NBA award voting record | Media Vote Tracker · HoopsMatic`;render();})
+    .then(d=>{DATA=d;document.title=`${d.player} — NBA award voting record | Media Vote Tracker · HoopsMatic`;render();goBackTo();})
     .catch(()=>{document.getElementById('app').innerHTML='<p style="color:var(--text-secondary)">Player not found. <a href="index.html">Back to directory.</a></p>';});
 }
 
@@ -193,25 +286,30 @@ function renderGrid(){
   awards.forEach(a=>{
     const seasons=Object.keys(DATA.grid[a]).sort().reverse();  // newest first
     html+=`<div class="grid-award"><div class="grid-award-h">${esc(AWARD_FULL[a]||a)}</div>`;
-    seasons.forEach(s=>{
+    html+=seasonSet(seasons.map(s=>{
+      let html='';
       const g=DATA.grid[a][s];
       const champs=g.champions||[], snubs=g.snubbers||[];
       html+=`<div class="grid-season"><div class="grid-season-h">${esc(s)} <span class="ct">panel avg ${g.avg}</span></div>`;
       html+=`<div class="grid-cols${snubs.length?'':' single'}">`;
-      html+=`<div class="grid-col"><div class="gc-lbl up">Boosted (${champs.length})</div>`;
-      html+= champs.length? champs.map(c=>chip(c,'up')).join('') : `<span class="none">—</span>`;
-      html+=`</div>`;
+      html+=voterCol(champs,'up','Boosted',a+'|'+s+'|up');
       // only show the snubbed column if there are snubbers (real-candidate seasons)
       if(snubs.length){
-        html+=`<div class="grid-col"><div class="gc-lbl dn">Snubbed (${snubs.length})</div>`;
-        html+= snubs.map(c=>chip(c,'dn')).join('');
-        html+=`</div>`;
+        html+=voterCol(snubs,'dn','Snubbed',a+'|'+s+'|dn');
       }
       html+=`</div></div>`;
-    });
+      return {key:a+'|'+s,label:s,html};
+    }),'season');
     html+=`</div>`;
   });
   el.innerHTML=html || '<div class="hint">No notable season-level splits.</div>';
+}
+// One side of a season. Phones show the first 5 voters and a button for the rest.
+function voterCol(list,dir,word,key){
+  const N=5, rest=list.length-N, id='part'+(++partNo), open=kept.open.includes(key);
+  return `<div class="grid-col${open?' on':''}" id="${id}"><div class="gc-lbl ${dir}">${word} (${list.length})</div>`+
+    (list.length?list.map((c,i)=>chip(c,dir+(i>=N&&rest>1?' more':''))).join(''):`<span class="none">—</span>`)+
+    (rest>1?`<button type="button" class="more-b" data-key="${esc(key)}" data-of="${id}" aria-expanded="${open}">Show ${rest} more of ${list.length}</button>`:'')+`</div>`;
 }
 function chip(c,dir){
   const sign=c.diff>0?'+':'';

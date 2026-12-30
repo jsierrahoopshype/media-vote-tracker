@@ -148,6 +148,40 @@ table.lb td.pp{text-align:center;font-family:'DM Sans',sans-serif;max-width:13re
   input[type=text],select{padding:.5rem .6rem;font-size:16px}
   .summary{margin:.1rem 0 .6rem;font-size:.7rem}
 }
+/* ---- phones: two-line rows; every width: 50 rows, then more on request ---- */
+.key{display:none}
+.more50{display:block;width:100%;max-width:26rem;margin:.8rem auto 0;min-height:44px;font:600 15px/1.2 inherit;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--accent);cursor:pointer}
+.more50:hover{border-color:var(--accent)}
+.more50[hidden]{display:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:860px){
+  .container{padding:.8rem .75rem 2.5rem}
+  .filter-row{grid-template-columns:minmax(0,1fr) auto;gap:.4rem .5rem}
+  .filter-group.span2{grid-column:1/-1;order:1}
+  .filter-group.reset-group{grid-column:auto}
+  .filter-group label,.summary,.foot,.flag,.cc{font-size:14px;letter-spacing:0;text-transform:none}
+  .filter-group{gap:.1rem}
+  input[type=text],select{font-size:16px;min-height:44px;padding:.3rem .6rem}
+  .reset-btn{min-height:44px;font-size:14px;padding:0 1.2rem;text-transform:none;letter-spacing:0}
+  .season-range{align-items:center}.season-arrow{font-size:14px;padding:0}
+  .summary{margin:.1rem 0 0}
+  .key{display:block;font-size:14px;color:var(--text-secondary);margin-bottom:.4rem}
+  .cards{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .card{border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;padding:6px .7rem}
+  .card:last-child{border-bottom:0}
+  .card-head{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.5rem}
+  .card-rank{position:static;font-size:14px;font-family:inherit;min-width:1.6rem;font-variant-numeric:tabular-nums}
+  .card-head .nm a{display:inline-block;line-height:26px}
+  .card-head .ou{font-size:14px;margin:0}
+  .card-head .ou a{display:inline-block;line-height:26px}
+  .card-two{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+  .card-pp{margin:0;font-size:14px;line-height:1.35;min-width:0}
+  .card-pp a{display:inline-block;line-height:24px}
+  .card-pp .ol,.card-pp .ctx{display:block;font-size:14px;line-height:1.35;margin:0;font-family:inherit}
+  .card-pp .dl{font-weight:600;white-space:nowrap}
+  .card-pp .pos{color:var(--green)}.card-pp .neg{color:var(--red)}
+}
 </style>
 </head>
 <body>
@@ -173,7 +207,7 @@ table.lb td.pp{text-align:center;font-family:'DM Sans',sans-serif;max-width:13re
         <label>Country</label>
         <select id="fCountry"><option value="">All</option></select>
       </div>
-      <div class="filter-group">
+      <div class="filter-group span2">
         <label>Active between</label>
         <div class="season-range">
           <select id="fFrom"></select>
@@ -198,7 +232,9 @@ table.lb td.pp{text-align:center;font-family:'DM Sans',sans-serif;max-width:13re
       <tbody id="body"></tbody>
     </table>
   </div>
+  <p class="key">Green: most boosted. Red: most snubbed.</p>
   <div class="cards" id="cards"></div>
+  <button type="button" class="more50" id="more50" hidden></button>
   <div class="empty" id="empty" style="display:none">No reporters match those filters.</div>
 
   <div class="foot">
@@ -208,6 +244,49 @@ table.lb td.pp{text-align:center;font-family:'DM Sans',sans-serif;max-width:13re
 </div>
 
 <script>
+// ---- KEEP: the same block in all six pages (test/phone.mjs checks it) ----
+// Remembers what is open and where the reader was, in this history entry only,
+// so the browser's Back button returns to the same place. Nothing is stored
+// on the device.
+const kept=Object.assign({open:[],n:50,y:0},history.state&&history.state.av);
+const isBack=!!(history.state&&history.state.av);
+history.scrollRestoration='manual';
+function keep(){kept.y=Math.round(scrollY);if(typeof keepView==='function')keepView();
+  history.replaceState(Object.assign({},history.state,{av:kept}),'');}
+addEventListener('pagehide',keep);
+let placed=false;
+function goBackTo(){
+  if(placed)return; placed=true; if(!isBack)return;
+  const y=kept.y, go=()=>scrollTo(0,y), pics=[...document.images].filter(i=>!i.complete);
+  go();
+  // fonts and flags can still move the lines a little: once more when they are in
+  const off=new AbortController(), again=()=>{if(!off.signal.aborted)requestAnimationFrame(go);};
+  ['wheel','touchstart','keydown','mousedown'].forEach(t=>addEventListener(t,()=>off.abort(),{once:true,passive:true}));
+  document.fonts.ready.then(again);
+  pics.forEach(i=>i.addEventListener('load',again,{once:true}));
+  setTimeout(()=>off.abort(),1500);
+}
+// Buttons with data-key open or close one part; data-of names its element.
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-key]'); if(!b)return;
+  const el=document.getElementById(b.dataset.of), on=!el.classList.contains('on');
+  el.classList.toggle('on',on); b.setAttribute('aria-expanded',on);
+  kept.open=kept.open.filter(k=>k!==b.dataset.key); if(on)kept.open.push(b.dataset.key);
+});
+let partNo=0;
+// Phones: the newest season open, one button for each other season (the rest is
+// in the page, hidden by the style sheet below 740px only).
+function seasonSet(items,noun){
+  const rest=items.slice(1);
+  if(!rest.length)return items[0].html;
+  const ids=rest.map(()=>'part'+(++partNo));
+  return items[0].html+
+    `<div class="sz"><div class="sz-n">${rest.length} earlier ${noun}${rest.length>1?'s':''}</div><div class="sz-b">`+
+    rest.map((it,i)=>`<button type="button" data-key="${esc(it.key)}" data-of="${ids[i]}" aria-expanded="${kept.open.includes(it.key)}">${esc(it.label)}</button>`).join('')+
+    `</div></div>`+
+    rest.map((it,i)=>`<div class="old${kept.open.includes(it.key)?' on':''}" id="${ids[i]}">${it.html}</div>`).join('');
+}
+// ---- end KEEP ----
 let REPORTERS = [];
 let META = {countries:[],awards:[],seasons:[],award_label:{"MVP": "MVP", "DPOY": "DPOY", "MIP": "MIP", "SMOY": "6th Man", "COY": "Coach", "ROY": "ROY", "CPOY": "Clutch", "ALL_NBA": "All-NBA", "ALL_DEF": "All-D", "ALL_ROOKIE": "All-Rookie"}};
 
@@ -239,6 +318,7 @@ function populateFilters(){
 
 function perBallot(d,n){return n? (d/n):0;}
 
+function keepView(){if(REPORTERS.length)kept.f=[document.getElementById('q').value,fC.value,fFrom.value,fTo.value,sortKey,sortDir];}
 function currentFilters(){
   const q=document.getElementById('q').value.trim().toLowerCase();
   return {
@@ -262,6 +342,18 @@ function sortVal(r,key){
   if(key==='country') return (r.country||'').toLowerCase();
   return r[key]!=null? r[key] : -1e9;
 }
+// 50 rows at a time, in the table and in the phone list. Every row is in the
+// page; search, sorting and filters work on the whole list and start again at 50.
+function showRows(total){
+  const shown=Math.min(kept.n,total), left=total-shown, next=Math.min(50,left);
+  ['body','cards'].forEach(id=>{[...document.getElementById(id).children].forEach((el,i)=>{el.hidden=i>=shown;});});
+  const b=document.getElementById('more50');
+  b.hidden=!left; b.textContent=`Show ${next} more of ${total}`;
+  b.onclick=()=>{const first=shown; kept.n=shown+50; showRows(total);
+    const box=document.getElementById(getComputedStyle(document.getElementById('cards')).display==='none'?'body':'cards');
+    const a=box.children[first].querySelector('a'); if(a)a.focus({preventScroll:true});};
+}
+function fromTop(){kept.n=50;render();}
 function render(){
   const f=currentFilters();
   let list=REPORTERS.filter(r=>passes(r,f));
@@ -285,7 +377,7 @@ function render(){
     th.className=(c.cls||'')+(c.key===sortKey?' sorted-by':'');
     if(c.label.length) th.classList.toggle('left', (c.cls||'').includes('left'));
     th.innerHTML=c.label+(c.key===sortKey?` <span class="arr">${sortDir==='desc'?'▼':'▲'}</span>`:'');
-    if(c.sortable) th.onclick=()=>{ if(sortKey===c.key){sortDir=sortDir==='desc'?'asc':'desc';} else {sortKey=c.key; sortDir=c.def||(c.type==='str'?'asc':'desc');} render(); };
+    if(c.sortable) th.onclick=()=>{ if(sortKey===c.key){sortDir=sortDir==='desc'?'asc':'desc';} else {sortKey=c.key; sortDir=c.def||(c.type==='str'?'asc':'desc');} fromTop(); };
     else th.style.cursor='default';
     head.appendChild(th);
   });
@@ -323,12 +415,12 @@ function render(){
     const flag = r.low_sample? '<span class="flag">&lt;3 yr</span>':'';
     const outletLink = r.outlet? `<a href="outlet.html?o=${r.outlet_slug}" onclick="event.stopPropagation()">${esc(r.outlet)}</a>${r.country?' '+flagEmoji(r.country):''}` : (r.country?flagEmoji(r.country):'');
     div.innerHTML =
-      `<div class="card-rank">#${i+1}</div>`+
-      `<div class="card-head"><div class="nm"><a href="reporter.html?v=${encodeURIComponent(r.slug)}" onclick="event.stopPropagation()">${esc(r.voter)}</a>${flag}</div><div class="ou">${outletLink}</div></div>`+
-      `<div class="card-pp"><span class="lbl">Boosted</span> ${fave}</div>`+
-      `<div class="card-pp"><span class="lbl">Snubbed</span> ${detr}</div>`;
+      `<div class="card-head"><span class="card-rank">#${i+1}</span><div class="nm"><a href="reporter.html?v=${encodeURIComponent(r.slug)}" onclick="event.stopPropagation()">${esc(r.voter)}</a>${flag}</div><div class="ou">${outletLink}</div></div>`+
+      `<div class="card-two"><div class="card-pp"><span class="vh">Boosted</span> ${fave}</div>`+
+      `<div class="card-pp"><span class="vh">Snubbed</span> ${detr}</div></div>`;
     cards.appendChild(div);
   });
+  showRows(list.length);
 }
 function k(key){return key===sortKey?' sorted-by':'';}
 function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -424,7 +516,7 @@ function closeAc(){ document.getElementById('ac').classList.remove('open'); acSe
 
 ['q','fCountry','fFrom','fTo'].forEach(id=>{
   const el=document.getElementById(id);
-  el.addEventListener(id==='q'?'input':'change', render);
+  el.addEventListener(id==='q'?'input':'change', fromTop);
 });
 document.getElementById('q').addEventListener('input', renderAc);
 document.getElementById('q').addEventListener('focus', renderAc);
@@ -439,7 +531,7 @@ document.getElementById('q').addEventListener('keydown', (e)=>{
 document.getElementById('reset').onclick=()=>{
   document.getElementById('q').value='';
   fC.value=''; fFrom.value=META.seasons[0]; fTo.value=META.seasons[META.seasons.length-1];
-  sortKey='n_ballots'; sortDir='desc'; render();
+  sortKey='n_ballots'; sortDir='desc'; fromTop();
 };
 
 // ---- bootstrap: load data, derive filter options, render ----
@@ -454,7 +546,9 @@ Promise.all([
   META.countries = Array.from(new Set(reps.map(r=>r.country).filter(c=>c && c!=='n/a'))).sort();
   OUTLETS_LIST = (outlets||[]).map(o=>({outlet:o.outlet, slug:o.slug, n_ballots:o.n_ballots}));
   populateFilters();
+  if(kept.f){document.getElementById('q').value=kept.f[0];fC.value=kept.f[1];fFrom.value=kept.f[2];fTo.value=kept.f[3];sortKey=kept.f[4];sortDir=kept.f[5];}
   render();
+  goBackTo();
 }).catch(err=>{
   document.getElementById('summary').innerHTML='<span style="color:var(--red)">Failed to load data. If viewing locally, serve over http (not file://).</span>';
   console.error(err);
